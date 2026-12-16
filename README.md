@@ -43,36 +43,52 @@ Raw FASTQs, Cell Ranger outputs and `.h5ad` objects are **not** in this reposito
 
 ```
 .
-├── README.md
-├── environment.yml               # conda environment for the Python analysis
-├── metadata/
-│   └── sample_metadata.csv       # SRR run → sample, group, sex, smoking, race
-├── 01_data/
-│   ├── download_sra.sh           # prefetch + fasterq-dump --split-files --include-technical
-│   └── make_samplesheet.py       # builds the sample sheet for Cell Ranger
-├── 02_cellranger/
-│   └── run_cellranger.sh         # SLURM array job, Cell Ranger 10.1.0 count per sample
-├── 03_preprocessing/
-│   ├── preprocess.py             # load 38 samples, QC, Scrublet, normalize, HVGs, regress, PCA
-│   ├── cluster_umap.py           # Seurat-style SNN graph, Louvain, UMAP
-│   └── run_pipeline.sh           # SLURM wrapper for the two scripts above
-├── 04_annotation/
-│   └── ...                       # marker-based annotation, CellTypist check, subclustering
-├── 05_figures/
-│   └── ...                       # figure scripts / exported figures
-├── 06_pseudobulk/
-│   ├── make_pseudobulk_table_lowmem.py   # sums counts per patient × cell type
-│   ├── pseudobulk_deseq2.py              # PyDESeq2, design ~ sex + group
-│   ├── plot_pseudobulk_fig3B.py          # per-patient boxplots with DESeq2 adjusted p
-│   └── plot_pseudobulk_violins.py
-├── notebooks/                    # interactive alternative to the scripts (see "Option B")
-│   ├── preprocessing.ipynb       # QC → Scrublet → normalization → PCA → SNN → Louvain → UMAP
-│   ├── figures_2_3.ipynb         # reproduction of the paper's Fig. 2 and Fig. 3
-│   └── ipf_scanpy_analysis.Rmd   # full write-up, Python run through reticulate
-└── results/
-    ├── tables/                   # composition tests, DEG lists, pseudobulk results
-    └── figures/
+├── README.md                       # this file
+├── data/
+│   ├── raw_data                    # where the SRA reads come from (not stored in the repo)
+│   └── sample_metadata.csv         # SRR run → sample, group, sex, smoking, race
+├── 01_cellranger/
+│   ├── README.md                   # download + Cell Ranger steps and commands
+│   └── images/                     # Cell Ranger QC summaries and comparison with GEO matrices
+│       ├── 32_CellRanger.png
+│       ├── CellRanger_QC.png
+│       ├── Geo_Cellranger_comparison.png
+│       └── cellranger_outputs.png
+└── 02_scanpy/
+    ├── README.md                   # details of the Scanpy analysis
+    ├── images/                     # figures produced by the scripts and notebooks
+    └── scripts/
+        ├── run_py.sh                       # generic SLURM wrapper for running a .py script
+        ├── 01_load_samples.py / .sh        # read the 38 Cell Ranger matrices, add metadata, concatenate
+        ├── 02_qc_plots.py                  # per-sample QC metrics and plots
+        ├── 03_filter_cluster.py / .sh      # QC filters, Scrublet, normalization, HVGs, PCA, first clustering
+        ├── 04_resolution_sweep.py / .sh    # Louvain resolution 0.2–2.0
+        ├── 05_harmony.py / .sh             # Harmony integration (side comparison only)
+        ├── 06_remove_doublets_recluster.py / .sh
+        ├── 06b_regress_mito.py / .sh       # adds % mito regression
+        ├── 06c_snn.py / .sh                # Seurat-style SNN graph
+        ├── 06d_snn_before_doublets.py / .sh
+        ├── 06e_recluster_final.py / .sh    # final: remove 6 clusters, recluster   ← final pipeline
+        ├── 07_annotate.py / .sh
+        ├── 07b_annotate_snn.py / .sh
+        ├── 07c_annotate_final.py           # final annotation + CellTypist check  ← final pipeline
+        ├── 08_composition.py / .sh
+        ├── 08c_composition_final.py        # per-patient proportions + tests      ← final pipeline
+        ├── 09_de.py / .sh                  # differential expression (per cell and pseudobulk)
+        ├── 10_enrichment.py / .sh          # GSEA / over-representation analysis
+        ├── 11_enrichment_figures.py
+        ├── organize_figures.sh             # collects output figures into images/
+        ├── preprocessing.ipynb             # notebook route: preprocessing (Option B)
+        └── Fig2_,B_Fig3A_B.ipynb           # notebook route: Fig. 2 and Fig. 3 (Option B)
 ```
+
+Scripts are numbered in run order. Steps with a letter suffix (`06b`–`06e`, `07b`–`07c`, `08c`) are later versions of the same step, added as we matched the paper more closely (mito regression, then the SNN graph, then cluster-level doublet removal). Earlier versions are kept for the record. The **final pipeline** is:
+
+`01 → 02 → 03 → 06e → 07c → 08c → 09 → 10 → 11`
+
+`04_resolution_sweep` and `05_harmony` are side analyses and are not needed for the final results.
+
+Raw FASTQs, Cell Ranger outputs and `.h5ad` objects are not stored in the repository because of their size (the final object is about 5 GB). The scripts regenerate them.
 
 ---
 
@@ -102,30 +118,33 @@ On the Northeastern Explorer cluster, call the environment's own Python (`$CONDA
 
 ---
 
-## Running the pipeline
+## Running the analysis
 
-Steps 1–2 (downloading and Cell Ranger) run on the cluster either way. After that there are two equivalent routes with the same settings:
+**Step 1, Cell Ranger (cluster):** see [`01_cellranger/README.md`](01_cellranger/README.md). Reads were downloaded with `prefetch` and `fasterq-dump --split-files --include-technical`. `--include-technical` matters: 10x runs store the barcode/UMI read (R1, 26 bp) and the index read (I1, 8 bp) as technical reads, and without them Cell Ranger cannot run. Each sample was counted separately with `cellranger count` (no `cellranger aggr`).
 
-- **Option A, scripts (steps 3–6 below):** batch jobs for the full 38-sample run on the cluster.
-- **Option B, Jupyter notebooks:** the same analysis one step per cell, with QC plots and figures inline. Best for inspecting each step or rerunning a single part. See [Option B](#option-b-jupyter-notebooks).
+**Step 2, Scanpy:** two equivalent routes with the same settings.
 
-### 1. Download reads
+- **Option A, scripts:** batch jobs for the full 38-sample run on the cluster.
+- **Option B, Jupyter notebooks:** the same analysis one step per cell, with QC plots and figures inline. Best for inspecting each step or rerunning one part.
+
+### Option A: scripts
+
+From `02_scanpy/scripts/`, submit each step in order; each `.sh` is the SLURM job for the `.py` of the same name (or use `run_py.sh <script>.py`):
+
 ```bash
-bash 01_data/download_sra.sh
+sbatch 01_load_samples.sh
+sbatch run_py.sh 02_qc_plots.py
+sbatch 03_filter_cluster.sh
+sbatch 06e_recluster_final.sh
+sbatch run_py.sh 07c_annotate_final.py
+sbatch run_py.sh 08c_composition_final.py
+sbatch 09_de.sh
+sbatch 10_enrichment.sh
+sbatch run_py.sh 11_enrichment_figures.py
+bash organize_figures.sh
 ```
-Use `--include-technical`: 10x runs store the barcode and UMI read (R1, 26 bp) and the index read (I1, 8 bp) as technical reads. Without it, only the cDNA read (R2, 98 bp) is written and Cell Ranger cannot run.
 
-### 2. Cell Ranger
-```bash
-sbatch 02_cellranger/run_cellranger.sh
-```
-Each sample is counted separately with `cellranger count`. We did **not** run `cellranger aggr`.
-
-### 3. QC, preprocessing and clustering
-```bash
-sbatch 03_preprocessing/run_pipeline.sh
-```
-Steps and settings, matched to the paper's supplement:
+Settings, matched to the paper's supplement:
 
 | Step | Setting |
 |---|---|
@@ -140,38 +159,17 @@ Steps and settings, matched to the paper's supplement:
 | Neighbor graph | Seurat-style SNN: 20 neighbors, Jaccard overlap, edges below 1/15 pruned |
 | Clustering | Louvain (igraph), resolution 0.8, best of 10 random starts |
 | Doublet / contamination removal | 6 clusters removed (4 doublet, 2 RBC/neutrophil), then reclustered |
+| Annotation | Paper's marker table (Table E3), checked with CellTypist |
+| Composition | Per-patient percentages, t-tests between groups |
+| Differential expression | Wilcoxon per cell (Bonferroni); pseudobulk per patient with PyDESeq2, `~ sex + group` |
+| Pathways | Hallmark GSEA on the DESeq2 ranking; ORA |
 
-### 4. Annotation
-- **Marker genes:** clusters were labeled using the paper's marker table (Table E3).
-- **Check:** labels were confirmed with CellTypist, which we used in place of the paper's SingleR.
-- **Subclustering:** NK cells, monocytes and CD8 T cells were subclustered to recover types that did not form their own clusters:
-  - CD56bright vs CD56dim NK cells
-  - non-classical monocytes, plus removal of a T/NK–monocyte doublet subcluster
-  - memory vs effector CD8 T cells, with MAIT cells moved to innate T cells
-- **Intermediate monocytes:** defined as monocytes expressing both CD14 and FCGR3A (CD16) within the classical monocyte clusters.
+### Option B: Jupyter notebooks
 
-### 5. Figures and statistics
-Open `05_figures/figures_2_3.ipynb` and run the cells in order:
-- **Fig. 2A/2B:** per-patient cell type percentages, compared between groups with t-tests.
-- **Fig. 3A:** heatmap of per-cell DEGs (Wilcoxon test, Bonferroni correction), IPF vs control.
-- **Fig. 3B:** S100A8, S100A12, CTSD and HLA class II score in classical monocytes.
+Both notebooks are in `02_scanpy/scripts/`. Run them on Open OnDemand (Explorer) or locally with the `ipf_scanpy` kernel. Each step is its own cell, so you can stop, look at the output and rerun one part without starting over.
 
-### 6. Pseudobulk (extension)
-```bash
-python 06_pseudobulk/make_pseudobulk_table_lowmem.py   # reads the .h5ad in chunks; fits in a laptop's memory
-python 06_pseudobulk/pseudobulk_deseq2.py
-python 06_pseudobulk/plot_pseudobulk_fig3B.py
-```
-Each patient's classical monocyte counts are summed into one profile and compared with PyDESeq2 (`~ sex + group`). Hallmark GSEA is then run on the DESeq2 ranking.
-
----
-
-## Option B: Jupyter notebooks
-
-The notebooks reproduce steps 3–5 interactively. Run them on Open OnDemand (Explorer) or locally, with the `ipf_scanpy` kernel. Each step is its own cell, so you can stop, look at the output and rerun one part without starting over.
-
-### `notebooks/preprocessing.ipynb`
-Input: the 38 Cell Ranger `filtered_feature_bc_matrix` folders and `metadata/sample_metadata.csv`.
+#### `preprocessing.ipynb`
+Input: the 38 Cell Ranger `filtered_feature_bc_matrix` folders and `data/sample_metadata.csv`.
 
 | Cell(s) | What it does | Output to check |
 |---|---|---|
@@ -186,21 +184,22 @@ Input: the 38 Cell Ranger `filtered_feature_bc_matrix` folders and `metadata/sam
 | UMAP | For visualization only | UMAP by cluster, sample, group, Scrublet score |
 | Save | Writes the processed `.h5ad` | — |
 
-### `notebooks/figures_2_3.ipynb`
-Input: the annotated `.h5ad` (after doublet removal, annotation and subclustering).
+#### `Fig2_,B_Fig3A_B.ipynb`
+Input: the annotated `.h5ad` from `07c_annotate_final.py`.
 
 | Section | Paper figure | What it does |
 |---|---|---|
+| Subclustering | — | NK, monocyte and CD8 T-cell subclustering to recover CD56bright NK, intermediate monocytes (CD14⁺ CD16⁺) and memory vs effector CD8 T cells |
 | Label mapping | — | Maps our cell type labels onto the paper's categories |
 | Composition | **Fig. 2A, 2B** | Per-patient cell type percentages; boxplots for control / stable / progressive with t-tests |
 | Per-cell DE | **Fig. 3A** | Wilcoxon test (Bonferroni), IPF vs control, per major cell type; heatmap of top DEGs |
 | Monocyte genes | **Fig. 3B** | Split violins of S100A8, S100A12, CTSD and an HLA class II score in classical monocytes |
-| Seurat-style fold change | — | `seurat_logfc()` helper recomputes fold change as `ln(mean + 1)` to compare DEG counts with the paper |
+| Seurat-style fold change | — | `seurat_logfc()` recomputes fold change as `ln(mean + 1)` to compare DEG counts with the paper |
 
-### Notebook tips
+#### Notebook tips
 - If `highly_variable_genes(flavor="seurat_v3")` fails with `ImportError: skmisc`, install the package into the kernel's own Python from a notebook cell: `!{sys.executable} -m pip install scikit-misc`.
 - After changing labels in the mapping cell, rerun the composition cell before plotting so the percentages aren't stale.
-- The full 38-sample object needs a lot of memory (about 5 GB on disk). On Open OnDemand, request plenty of memory (we suggest 64 GB).
+- The full 38-sample object is about 5 GB on disk, so request plenty of memory on Open OnDemand (we suggest 64 GB).
 
 ---
 
@@ -236,6 +235,15 @@ Input: the annotated `.h5ad` (after doublet removal, annotation and subclusterin
 
 ---
 
+## Contributors
+
+| Name | GitHub | Main contributions |
+|---|---|---|
+| Shweta Hegde | [@shwetahegde21-96](https://github.com/shwetahegde21-96) | | Viveka Patil | [@VivekaPatil27](https://github.com/VivekaPatil27) | 
+
+
+---
+
 ## References
 
 - Unterman A, et al. Am J Respir Crit Care Med. 2024;210(4):484–496.
@@ -245,8 +253,3 @@ Input: the annotated `.h5ad` (after doublet removal, annotation and subclusterin
 - Muzellec B, et al. PyDESeq2: a Python package for bulk RNA-seq differential expression analysis. Bioinformatics. 2023;39(9):btad547.
 - Badia-i-Mompel P, et al. decoupleR: ensemble of computational methods to infer biological activities from omics data. Bioinform Adv. 2022;2(1):vbac016.
 - 10x Genomics. Cell Ranger 10.1.0.
-
----
-
-## Collaborators 
-Shweta Hegde and Viveka Patil [@VivekaPatil27]
