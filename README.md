@@ -239,7 +239,8 @@ Input: the annotated `.h5ad` from `07c_annotate_final.py`.
 
 | Name | GitHub | Main contributions |
 |---|---|---|
-| Shweta Hegde | [@shwetahegde21-96](https://github.com/shwetahegde21-96) | | Viveka Patil | [@VivekaPatil27](https://github.com/VivekaPatil27) | 
+| Shweta Hegde | [@shwetahegde21-96](https://github.com/shwetahegde21-96) | 
+| Viveka Patil | [@VivekaPatil27](https://github.com/VivekaPatil27) | 
 
 
 ---
