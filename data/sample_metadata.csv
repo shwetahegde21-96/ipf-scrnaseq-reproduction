@@ -1,0 +1,39 @@
+Run,Sample Name,group_assignment,sex,smoking,pack_years,race/ethnicity
+SRR24783214,GSM7437894,Control,male,Ever,not applicable,Caucasian
+SRR24783215,GSM7437893,Control,male,Never,not applicable,Caucasian
+SRR24783216,GSM7437892,Control,male,Never,not applicable,Caucasian
+SRR24783217,GSM7437891,Control,female,Never,not applicable,Caucasian
+SRR24783218,GSM7437890,Control,male,Ever,not applicable,Caucasian
+SRR24783227,GSM7437889,Control,male,Ever,not applicable,Caucasian
+SRR24783228,GSM7437888,Control,female,Ever,not applicable,Caucasian
+SRR24783229,GSM7437887,Control,male,Ever,not applicable,Caucasian
+SRR24783230,GSM7437886,Control,male,Ever,not applicable,Caucasian
+SRR24783231,GSM7437885,Control,female,Never,not applicable,Caucasian
+SRR24783232,GSM7437884,Control,male,Ever,not applicable,Caucasian
+SRR24783233,GSM7437883,Control,male,Ever,not applicable,Caucasian
+SRR24783234,GSM7437882,Control,male,Ever,not applicable,Caucasian
+SRR24783224,GSM7437868,Progressive IPF,male,Never,0,Asian Indian
+SRR24783225,GSM7437867,Progressive IPF,male,Ever,30,Caucasian
+SRR24783226,GSM7437866,Progressive IPF,male,Ever,37.5,Caucasian
+SRR24783235,GSM7437865,Progressive IPF,male,Never,0,Caucasian
+SRR24783236,GSM7437864,Progressive IPF,male,Ever,60,Caucasian
+SRR24783237,GSM7437863,Progressive IPF,female,Ever,40,Caucasian
+SRR24783238,GSM7437862,Progressive IPF,male,Ever,112,Caucasian
+SRR24783239,GSM7437861,Progressive IPF,female,Ever,120,Caucasian
+SRR24783240,GSM7437860,Progressive IPF,male,Never,0,Caucasian
+SRR24783241,GSM7437859,Progressive IPF,male,Ever,5,Caucasian
+SRR24783242,GSM7437858,Progressive IPF,male,Ever,60,Caucasian
+SRR24783243,GSM7437857,Progressive IPF,male,Never,0,Caucasian
+SRR24783206,GSM7437881,Stable IPF,male,Never,0,Caucasian
+SRR24783207,GSM7437880,Stable IPF,male,Ever,15,Caucasian
+SRR24783208,GSM7437879,Stable IPF,male,Ever,90,Caucasian
+SRR24783209,GSM7437878,Stable IPF,male,Ever,50,Caucasian
+SRR24783210,GSM7437877,Stable IPF,female,Never,0,Caucasian
+SRR24783211,GSM7437876,Stable IPF,male,Ever,not applicable,Caucasian
+SRR24783212,GSM7437875,Stable IPF,female,Ever,40,Caucasian
+SRR24783213,GSM7437874,Stable IPF,male,Ever,not applicable,Caucasian
+SRR24783219,GSM7437873,Stable IPF,male,Ever,14,Caucasian
+SRR24783220,GSM7437872,Stable IPF,male,Ever,90,Caucasian
+SRR24783221,GSM7437871,Stable IPF,male,Ever,50,Caucasian
+SRR24783222,GSM7437870,Stable IPF,male,Never,0,Caucasian
+SRR24783223,GSM7437869,Stable IPF,female,Ever,30,Caucasian
